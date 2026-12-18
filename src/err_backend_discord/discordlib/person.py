@@ -50,7 +50,8 @@ class DiscordPerson(Person, DiscordSender):
         """
         @user_id: _must_ be a string representation of a Discord Snowflake (an integer).
         @username: Discord username.
-        @discriminator: Discord discriminator to uniquely identify the username. (default to 0 since discord dropped them for username)
+        @discriminator: Discord discriminator to uniquely identify the username
+            (defaults to "0" since Discord dropped them for user accounts).
         """
         if user_id:
             if not re.match(RE_DISCORD_ID, str(user_id)):

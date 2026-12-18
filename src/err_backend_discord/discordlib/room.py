@@ -58,13 +58,9 @@ class DiscordRoom(Room, DiscordSender):
             if guild:
                 channels = [c for c in guild.channels if self._channel_name == c.name]
                 if len(channels) == 0:
-                    raise ValueError(
-                        f"Failed to find channel {self._channel_name} in guild {guild.name}"
-                    )
+                    raise ValueError(f"Failed to find channel {self._channel_name} in guild {guild.name}")
                 if len(channels) > 1:
-                    raise ValueError(
-                        f"More than one channel matched {self._channel_name} in guild {guild.name}"
-                    )
+                    raise ValueError(f"More than one channel matched {self._channel_name} in guild {guild.name}")
                 self.discord_channel = channels[0]
                 self._channel_id = self.discord_channel.id
             else:
@@ -91,13 +87,10 @@ class DiscordRoom(Room, DiscordSender):
         ]
 
         if len(matching) == 0:
-            raise ValueError(f"Failed to look up {channel} on server/guild {self._guild_id}!")
+            raise ValueError(f"Failed to look up {self._channel_name} on server/guild {self._guild_id}!")
 
         if len(matching) > 1:
-            log.warning(
-                "Multiple matching channels for channel"
-                f"name {self._channel_name} in guild id {self._guild_id}"
-            )
+            log.warning(f"Multiple matching channels for channelname {self._channel_name} in guild id {self._guild_id}")
 
         return int(matching[0].id)
 
@@ -145,9 +138,7 @@ class DiscordRoom(Room, DiscordSender):
             log.warning(f"Tried to create {self._channel_name} which already exists.")
             raise RoomError("Room exists")
 
-        asyncio.run_coroutine_threadsafe(self.create_room(), loop=DiscordRoom.client.loop).result(
-            timeout=5
-        )
+        asyncio.run_coroutine_threadsafe(self.create_room(), loop=DiscordRoom.client.loop).result(timeout=5)
 
     def destroy(self) -> None:
         if not self.exists:
@@ -168,8 +159,7 @@ class DiscordRoom(Room, DiscordSender):
         :return:
         """
         log.warning(
-            "Can't join channels.  Public channels are automatically joined"
-            " and private channels are invite only."
+            "Can't join channels.  Public channels are automatically joined and private channels are invite only."
         )
 
     @property
@@ -233,9 +223,7 @@ class DiscordRoom(Room, DiscordSender):
         if not self.exists:
             raise RuntimeError("Can't send a message on a non-existent channel")
         if not isinstance(self.discord_channel, discord.abc.Messageable):
-            raise RuntimeError(
-                f"Channel {self.name}[id:{self._channel_id}] doesn't support sending text messages"
-            )
+            raise RuntimeError(f"Channel {self.name}[id:{self._channel_id}] doesn't support sending text messages")
 
         await self.discord_channel.send(content=content, embed=embed)
 
@@ -263,11 +251,7 @@ class DiscordRoomOccupant(DiscordPerson, RoomOccupant):
         await self.room.send(content=content, embed=embed)
 
     def __eq__(self, other):
-        return (
-            isinstance(other, DiscordRoomOccupant)
-            and other.id == self.id
-            and other.room.id == self.room.id
-        )
+        return isinstance(other, DiscordRoomOccupant) and other.id == self.id and other.room.id == self.room.id
 
     def __str__(self):
         return f"{super().__str__()}@{self._channel.name}"
@@ -294,8 +278,7 @@ class DiscordCategory(DiscordRoom):
 
         if len(matching) > 1:
             log.warning(
-                "Multiple matching channels for channel name"
-                f" {self._channel_name} in guild id {self._guild_id}"
+                f"Multiple matching channels for channel name {self._channel_name} in guild id {self._guild_id}"
             )
 
         return matching[0].id
