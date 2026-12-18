@@ -1,7 +1,7 @@
 import logging
+from unittest.mock import MagicMock
 
 import pytest
-from mock import MagicMock
 
 from err_backend_discord.discordlib.room import DiscordRoom
 
