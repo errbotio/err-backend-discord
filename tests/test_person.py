@@ -1,7 +1,7 @@
 import logging
+from unittest.mock import MagicMock, patch
 
 import pytest
-from mock import MagicMock, patch
 
 from err_backend_discord.discordlib.person import DiscordPerson
 
