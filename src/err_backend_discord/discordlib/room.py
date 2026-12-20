@@ -27,6 +27,7 @@ class DiscordRoom(Room, DiscordSender):
 
     @classmethod
     def from_id(cls, channel_id):
+        channel_id = int(channel_id)
         channel = DiscordRoom.client.get_channel(channel_id)
 
         if channel is None:
@@ -68,7 +69,26 @@ class DiscordRoom(Room, DiscordSender):
         else:
             raise ValueError("A name or channel id + guild id is required to create a Room.")
 
+    def __getstate__(self):
+        return {
+            "_channel_id": self._channel_id,
+            "_guild_id": self._guild_id if isinstance(self._guild_id, int) else None,
+            "_channel_name": self._channel_name if isinstance(self._channel_name, str) else None,
+        }
+
+    def __setstate__(self, state):
+        self._channel_id = state["_channel_id"]
+        self._guild_id = state.get("_guild_id")
+        self._channel_name = state.get("_channel_name")
+        self.discord_channel = (
+            DiscordRoom.client.get_channel(self._channel_id)
+            if self._channel_id is not None and DiscordRoom.client is not None
+            else None
+        )
+
     def get_discord_object(self):
+        if self.discord_channel is None and self._channel_id is not None and DiscordRoom.client is not None:
+            self.discord_channel = DiscordRoom.client.get_channel(self._channel_id)
         return self.discord_channel
 
     def channel_name_to_id(self):
@@ -185,10 +205,11 @@ class DiscordRoom(Room, DiscordSender):
 
     @property
     def exists(self) -> bool:
-        return None not in [
-            self._channel_id,
-            DiscordRoom.client.get_channel(self._channel_id),
-        ]
+        return (
+            self._channel_id is not None
+            and DiscordRoom.client is not None
+            and DiscordRoom.client.get_channel(self._channel_id) is not None
+        )
 
     @property
     def guild(self):
@@ -205,11 +226,11 @@ class DiscordRoom(Room, DiscordSender):
 
         :return: channels' name
         """
-        if self._channel_id is None:
-            return self._channel_name
-        else:
-            self._channel_name = DiscordRoom.client.get_channel(self._channel_id).name
-            return self._channel_name
+        if self._channel_id is not None and DiscordRoom.client is not None:
+            channel = DiscordRoom.client.get_channel(self._channel_id)
+            if channel is not None:
+                self._channel_name = channel.name
+        return self._channel_name
 
     @property
     def id(self):
@@ -222,13 +243,18 @@ class DiscordRoom(Room, DiscordSender):
     async def send(self, content: str = None, embed: discord.Embed = None):
         if not self.exists:
             raise RuntimeError("Can't send a message on a non-existent channel")
-        if not isinstance(self.discord_channel, discord.abc.Messageable):
+        channel = self.get_discord_object()
+        if not isinstance(channel, discord.abc.Messageable):
             raise RuntimeError(f"Channel {self.name}[id:{self._channel_id}] doesn't support sending text messages")
 
-        await self.discord_channel.send(content=content, embed=embed)
+        await channel.send(content=content, embed=embed)
 
     def __str__(self):
-        return f"<#{self.id}>"
+        if self.id is not None:
+            return f"<#{self.id}>"
+        if self._guild_id is not None:
+            return f"#{self._channel_name}@{self._guild_id}"
+        return f"#{self._channel_name}"
 
     def __eq__(self, other: "DiscordRoom"):
         if not isinstance(other, DiscordRoom):
@@ -243,6 +269,15 @@ class DiscordRoomOccupant(DiscordPerson, RoomOccupant):
 
         self._channel = DiscordRoom.from_id(channel_id)
 
+    def __getstate__(self):
+        state = super().__getstate__()
+        state["_channel"] = self._channel
+        return state
+
+    def __setstate__(self, state):
+        super().__setstate__(state)
+        self._channel = state["_channel"]
+
     @property
     def room(self) -> DiscordRoom:
         return self._channel
@@ -254,7 +289,7 @@ class DiscordRoomOccupant(DiscordPerson, RoomOccupant):
         return isinstance(other, DiscordRoomOccupant) and other.id == self.id and other.room.id == self.room.id
 
     def __str__(self):
-        return f"{super().__str__()}@{self._channel.name}"
+        return f"{super().__str__()}@{self._channel}"
 
 
 class DiscordCategory(DiscordRoom):
