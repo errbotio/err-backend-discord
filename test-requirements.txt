@@ -1,4 +1,0 @@
-errbot
-mock
-pytest
-tox

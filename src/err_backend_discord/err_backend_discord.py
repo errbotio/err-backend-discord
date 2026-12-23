@@ -46,9 +46,7 @@ class DiscordBackend(ErrBot):
         self.intents = config.BOT_IDENTITY.get("intents", None)
 
         if not self.token:
-            log.fatal(
-                "You need to set a token entry in the BOT_IDENTITY setting of your configuration."
-            )
+            log.fatal("You need to set a token entry in the BOT_IDENTITY setting of your configuration.")
             sys.exit(1)
 
         self.bot_identifier = None
@@ -71,9 +69,7 @@ class DiscordBackend(ErrBot):
         # Call connect only after successfully connected and ready to service Discord events.
         self.connect_callback()
 
-        log.debug(
-            f"Logged in as {DiscordBackend.client.user.name}, {DiscordBackend.client.user.id}"
-        )
+        log.debug(f"Logged in as {DiscordBackend.client.user.name}, {DiscordBackend.client.user.id}")
         if self.bot_identifier is None:
             self.bot_identifier = DiscordPerson(DiscordBackend.client.user.id)
 
@@ -181,8 +177,7 @@ class DiscordBackend(ErrBot):
 
         if not isinstance(msg.to, DiscordSender):
             raise RuntimeError(
-                f"{msg.to} doesn't support sending messages."
-                f"  Expected DiscordSender object but got {type(msg.to)}."
+                f"{msg.to} doesn't support sending messages.  Expected DiscordSender object but got {type(msg.to)}."
             )
 
         log.debug(
@@ -191,20 +186,16 @@ class DiscordBackend(ErrBot):
         )
 
         for message in [
-            msg.body[i : i + self.message_size_limit]
-            for i in range(0, len(msg.body), self.message_size_limit)
+            msg.body[i : i + self.message_size_limit] for i in range(0, len(msg.body), self.message_size_limit)
         ]:
-            asyncio.run_coroutine_threadsafe(
-                msg.to.send(content=message), loop=DiscordBackend.client.loop
-            )
+            asyncio.run_coroutine_threadsafe(msg.to.send(content=message), loop=DiscordBackend.client.loop)
 
     def send_card(self, card):
         recipient = card.to
 
         if not isinstance(recipient, DiscordSender):
             raise RuntimeError(
-                f"{recipient} doesn't support sending messages."
-                f"  Expected {DiscordSender} but got {type(recipient)}"
+                f"{recipient} doesn't support sending messages.  Expected {DiscordSender} but got {type(recipient)}"
             )
 
         if card.color:
@@ -225,9 +216,7 @@ class DiscordBackend(ErrBot):
             for key, value in card.fields:
                 em.add_field(name=key, value=value, inline=True)
 
-        asyncio.run_coroutine_threadsafe(
-            recipient.send(embed=em), loop=DiscordBackend.client.loop
-        ).result(5)
+        asyncio.run_coroutine_threadsafe(recipient.send(embed=em), loop=DiscordBackend.client.loop).result(5)
 
     def build_reply(self, mess, text=None, private=False, threaded=False):
         response = self.build_message(text)
@@ -303,14 +292,8 @@ class DiscordBackend(ErrBot):
                     str(self.intents),
                 )
 
-        log.info(
-            "Enabled intents - {}".format(", ".join([i[0] for i in list(bot_intents) if i[1]]))
-        )
-        log.info(
-            "Disabled intents - {}".format(
-                ", ".join([i[0] for i in list(bot_intents) if i[1] is False])
-            )
-        )
+        log.info("Enabled intents - {}".format(", ".join([i[0] for i in list(bot_intents) if i[1]])))
+        log.info("Disabled intents - {}".format(", ".join([i[0] for i in list(bot_intents) if i[1] is False])))
         return bot_intents
 
     def initialise_client(self):
@@ -371,9 +354,7 @@ class DiscordBackend(ErrBot):
         message.body = f"@{identifier.nick} {message.body}"
 
     def rooms(self):
-        return [
-            DiscordRoom.from_id(channel.id) for channel in DiscordBackend.client.get_all_channels()
-        ]
+        return [DiscordRoom.from_id(channel.id) for channel in DiscordBackend.client.get_all_channels()]
 
     @property
     def mode(self):

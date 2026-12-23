@@ -1,30 +1,36 @@
 [build-system]
-requires = [
-    "setuptools>=77.0"
-]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "err-backend-discord"
 version = "4.0.5"
-authors = [{ name="Errbot maintainers", email="noreply@errbot.io" }]
+authors = [{ name = "Errbot maintainers", email = "noreply@errbot.io" }]
 keywords = [
     "errbot",
     "discord",
 ]
 description = "Discord backend for Errbot"
 readme = "README.md"
-requires-python = ">=3.10"
-
+requires-python = ">=3.12"
 license = "GPL-3.0-or-later"
-
 classifiers = [
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Operating System :: OS Independent",
 ]
-
 dependencies = [
-    "discord.py==2.7.1",
+    "discord.py>=2.7.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "errbot>=6.2.1",
+    "pre-commit>=4.0",
+    "pytest>=9.0",
+    "ruff>=0.15.0",
 ]
 
 [project.entry-points."errbot.backend_plugins"]
@@ -32,17 +38,24 @@ discord = "err_backend_discord:DiscordBackend"
 
 [project.urls]
 "Homepage" = "https://err-backend-discord.readthedocs.io"
+"Repository" = "https://github.com/errbotio/err-backend-discord"
 "Bug Tracker" = "https://github.com/errbotio/err-backend-discord/issues"
 
 [tool.setuptools]
-# available as beta since setuptools version 61.0.0
 include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
 
 [tool.setuptools.package-data]
 err_backend_discord = ["*.plug"]
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
 [tool.ruff]
-line-length = 100
+line-length = 120
+target-version = "py312"
 
 [tool.ruff.lint]
-select = ["I"]
+select = ["E", "F", "I", "W"]
