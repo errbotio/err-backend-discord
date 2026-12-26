@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import re
 import sys
 
 from errbot.backends.base import AWAY, DND, OFFLINE, ONLINE, Message, Person, Presence
@@ -13,6 +14,9 @@ from err_backend_discord.discordlib.room import (
 )
 
 log = logging.getLogger("err_backend_discord")
+
+# Discord discriminators are either "0" (modern accounts) or 4 digits (legacy/bot accounts).
+RE_DISCRIMINATOR = re.compile(r"^(?:0|[0-9]{4})$")
 
 try:
     import discord
@@ -150,14 +154,29 @@ class DiscordBackend(ErrBot):
         """
         Query room.
 
-        This method implicitly assume the bot is in one guild server.
+        This method implicitly assume the bot is in one guild server unless a
+        channel ID (``<#channel_id>``) or explicit guild ID (``#room@guild_id``)
+        is supplied.
 
+        <#channel_id> -> a room or category by ID
         ##category -> a category
         #room -> Creates a room
+        #room@guild_id -> a room in a specific guild
 
         :param room:
         :return:
         """
+        if room.startswith("<#") and room.endswith(">"):
+            channel_id = room[2:-1]
+            channel = DiscordBackend.client.get_channel(int(channel_id)) if DiscordBackend.client else None
+            if isinstance(channel, discord.CategoryChannel):
+                return DiscordCategory(channel_id=channel_id)
+            return DiscordRoom(channel_id=channel_id)
+
+        if room.startswith("#") and not room.startswith("##") and "@" in room:
+            channel_name, guild_id = room.split("@", 1)
+            return DiscordRoom(channel_name[1:], guild_id)
+
         if len(DiscordBackend.client.guilds) == 0:
             log.error(f"Unable to join room '{room}' because no guilds were found!")
             return None
@@ -360,6 +379,47 @@ class DiscordBackend(ErrBot):
     def mode(self):
         return "discord"
 
+    def _resolve_room_by_name(self, channel_name: str) -> DiscordRoom:
+        if DiscordBackend.client is not None:
+            matching = [c for c in DiscordBackend.client.get_all_channels() if c.name == channel_name]
+            if len(matching) == 1:
+                return DiscordRoom.from_id(matching[0].id)
+
+        room = self.query_room(channel_name)
+        if room is None:
+            raise ValueError(f"Unable to resolve room '{channel_name}'")
+        return room
+
+    def _build_room_occupant(self, user_part: str, room_part: str, original: str, allow_bare_username: bool = False):
+        if not user_part or not room_part:
+            raise ValueError(f"Invalid representation {original}")
+
+        if user_part.startswith("<@") and user_part.endswith(">"):
+            user_id = user_part[2:-1]
+            if user_id.startswith("!"):
+                user_id = user_id[1:]
+            person = DiscordPerson(user_id=user_id)
+        elif "#" in user_part:
+            user, discriminator = user_part.split("#", 1)
+            if not user or not RE_DISCRIMINATOR.match(discriminator):
+                raise ValueError(f"Invalid representation {original}")
+            person = DiscordPerson(username=user, discriminator=discriminator)
+        elif allow_bare_username:
+            person = DiscordPerson(username=user_part)
+        else:
+            raise ValueError(f"Invalid representation {original}")
+
+        if room_part.startswith("<#") and room_part.endswith(">"):
+            channel_id = room_part[2:-1]
+            return DiscordRoomOccupant(person.id, channel_id)
+        elif "@" in room_part:
+            channel_name, guild_id = room_part.split("@", 1)
+            room = DiscordRoom(channel_name.lstrip("#"), guild_id)
+            return DiscordRoomOccupant(person.id, room.id)
+        else:
+            room = self._resolve_room_by_name(room_part.lstrip("#"))
+            return DiscordRoomOccupant(person.id, room.id)
+
     def build_identifier(self, text: str):
         """
         Guilds in Discord represent an isolated collection of users and channels,
@@ -369,46 +429,71 @@ class DiscordBackend(ErrBot):
         <@userid>                      -> Person
         <#channelid>                   -> Room
         @user#discriminator            -> Person
+        @user                          -> Person
+        user#discriminator             -> Person (supports both modern #0 and legacy 4-digit discriminators)
         #channel                       -> Room (a uniquely identified channel on any guild)
-        #channel#guild_id              -> Room (a channel on a specific guild)
+        #channel@guild_id              -> Room (a channel on a specific guild)
+        user#discriminator@<#chanid>   -> RoomOccupant
+        user#discriminator@channel     -> RoomOccupant
+        <@userid>@<#channelid>         -> RoomOccupant
 
-        :param text:  The text the represents an Identifier
+        :param text:  The text that represents an Identifier
         :return: Identifier
 
         Room Example:
             #general@12345678901234567 -> Sends a message to the
             #general channel of the guild with id 12345678901234567
         """
-        if not text:
+        if not text or not text.strip():
             raise ValueError("A string must be provided to build an identifier.")
 
+        text = text.strip()
         log.debug(f"Build_identifier {text}")
+
+        # Mention-based RoomOccupant: <@userid>@<#channelid> or <@userid>@channel
+        if text.startswith("<@") and ">@" in text:
+            user_part, room_part = text.split(">@", 1)
+            return self._build_room_occupant(f"{user_part}>", room_part, text)
 
         # Mentions are wrapped by <>
         if text.startswith("<") and text.endswith(">"):
-            text = text[1:-1]
-            if text.startswith("@"):
-                return DiscordPerson(user_id=text[1:])
-            elif text.startswith("#"):
+            inner = text[1:-1]
+            if inner.startswith("@!"):
+                return DiscordPerson(user_id=inner[2:])
+            elif inner.startswith("@"):
+                return DiscordPerson(user_id=inner[1:])
+            elif inner.startswith("#"):
                 # channel id
-                return DiscordRoom(channel_id=text[1:])
+                return DiscordRoom(channel_id=inner[1:])
             else:
-                raise ValueError(f"Unsupport identification {text}")
-        # Raw text channel name start with #
+                raise ValueError(f"Unsupport identification {inner}")
+        # Raw text channel name starts with #
         elif text.startswith("#"):
             if "@" in text:
                 channel_name, guild_id = text.split("@", 1)
                 return DiscordRoom(channel_name[1:], guild_id)
             else:
-                return DiscordRoom(text[1:])
+                return self._resolve_room_by_name(text[1:])
         # Raw text username starts with @
         elif text.startswith("@"):
-            text = text[1:]
-            if "#" in text:
-                user, discriminator = text.split("#", 1)
+            rest = text[1:]
+            if "@" in rest:
+                user_part, room_part = rest.split("@", 1)
+                return self._build_room_occupant(user_part, room_part, text, allow_bare_username=True)
+            if "#" in rest:
+                user, discriminator = rest.split("#", 1)
                 return DiscordPerson(username=user, discriminator=discriminator)
             else:
-                return DiscordPerson(username=text)
+                return DiscordPerson(username=rest)
+        # RoomOccupant representation: user#discriminator@<#channelid> or user#discriminator@channel
+        elif "@" in text:
+            user_part, room_part = text.split("@", 1)
+            return self._build_room_occupant(user_part, room_part, text)
+        # Bare Person str() representation: user#discriminator (e.g. errbot#0 or errbot#1234)
+        elif "#" in text:
+            user, discriminator = text.split("#", 1)
+            if user and RE_DISCRIMINATOR.match(discriminator):
+                return DiscordPerson(username=user, discriminator=discriminator)
 
         raise ValueError(f"Invalid representation {text}")
 
