@@ -219,5 +219,8 @@ class DiscordPerson(Person, DiscordSender):
     def __eq__(self, other):
         return isinstance(other, DiscordPerson) and not isinstance(other, RoomOccupant) and other.id == self.id
 
+    def __hash__(self):
+        return hash(self._user_id)
+
     def __str__(self):
         return f"{self.fullname}"

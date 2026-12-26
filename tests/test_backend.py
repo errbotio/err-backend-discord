@@ -110,8 +110,9 @@ def test_build_identifier(backend):
             backend.build_identifier("<invalid>")
 
         # Test raw text channel general format: #channel
-        backend.build_identifier("#general")
-        mock_room.assert_called_with("general")
+        with patch.object(backend, "_resolve_room_by_name") as mock_resolve:
+            backend.build_identifier("#general")
+            mock_resolve.assert_called_once_with("general")
 
         # Test channel on specific guild format: #channel@guild_id
         backend.build_identifier("#general@1234")
@@ -333,6 +334,28 @@ class TestIdentifierCompliance:
         # Explicit #channel@guild_id in query_room
         assert backend.query_room(f"#{room.name}@{room.guild}") == room
 
+        # Unique #channel name resolution and whitespace trimming in build_identifier
+        unique_room = DiscordRoom.from_id(666666666666666667)
+        assert backend.build_identifier("#unique-room") == unique_room
+        assert backend.build_identifier(f"  <#{channel_id}>  ") == room
+
+        # Hashability and uncreated room reflexivity
+        assert hash(built) == hash(room)
+        assert room in {built}
+        uncreated_a = DiscordRoom.__new__(DiscordRoom)
+        uncreated_a._channel_id = None
+        uncreated_a._guild_id = 333333333333333333
+        uncreated_a._channel_name = "future-chan"
+        uncreated_a.discord_channel = None
+        uncreated_b = DiscordRoom.__new__(DiscordRoom)
+        uncreated_b._channel_id = None
+        uncreated_b._guild_id = 333333333333333333
+        uncreated_b._channel_name = "future-chan"
+        uncreated_b.discord_channel = None
+        assert uncreated_a == uncreated_a
+        assert uncreated_a == uncreated_b
+        assert hash(uncreated_a) == hash(uncreated_b)
+
         # Category round-trip
         category = DiscordCategory.from_id(444444444444444445)
         queried_cat = backend.query_room(str(category))
@@ -369,10 +392,13 @@ class TestIdentifierCompliance:
         assert person != occupant
         assert str(occupant) == f"alice#{user_disc}@<#{channel_id}>"
 
-        # str -> build_identifier round-trip
+        # str -> build_identifier round-trip and hashability
         built = backend.build_identifier(str(occupant))
         assert isinstance(built, DiscordRoomOccupant)
         assert built == occupant
+        assert hash(built) == hash(occupant)
+        assert hash(person) == hash(DiscordPerson(222222222222222222))
+        assert {person, occupant} == {DiscordPerson(222222222222222222), built}
 
         # Additional supported occupant string formats
         assert backend.build_identifier(f"<@{occupant.id}>@<#{channel_id}>") == occupant

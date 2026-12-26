@@ -444,9 +444,10 @@ class DiscordBackend(ErrBot):
             #general@12345678901234567 -> Sends a message to the
             #general channel of the guild with id 12345678901234567
         """
-        if not text:
+        if not text or not text.strip():
             raise ValueError("A string must be provided to build an identifier.")
 
+        text = text.strip()
         log.debug(f"Build_identifier {text}")
 
         # Mention-based RoomOccupant: <@userid>@<#channelid> or <@userid>@channel
@@ -472,7 +473,7 @@ class DiscordBackend(ErrBot):
                 channel_name, guild_id = text.split("@", 1)
                 return DiscordRoom(channel_name[1:], guild_id)
             else:
-                return DiscordRoom(text[1:])
+                return self._resolve_room_by_name(text[1:])
         # Raw text username starts with @
         elif text.startswith("@"):
             rest = text[1:]

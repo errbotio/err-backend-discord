@@ -260,7 +260,16 @@ class DiscordRoom(Room, DiscordSender):
         if not isinstance(other, DiscordRoom):
             return False
 
-        return None not in [other.id, self.id] and other.id == self.id
+        if self.id is not None and other.id is not None:
+            return other.id == self.id
+        if self.id is None and other.id is None:
+            return self._channel_name == other._channel_name and self._guild_id == other._guild_id
+        return False
+
+    def __hash__(self):
+        if self.id is not None:
+            return hash(self.id)
+        return hash((self._channel_name, self._guild_id))
 
 
 class DiscordRoomOccupant(DiscordPerson, RoomOccupant):
@@ -287,6 +296,9 @@ class DiscordRoomOccupant(DiscordPerson, RoomOccupant):
 
     def __eq__(self, other):
         return isinstance(other, DiscordRoomOccupant) and other.id == self.id and other.room.id == self.room.id
+
+    def __hash__(self):
+        return hash((self.id, self.room.id))
 
     def __str__(self):
         return f"{super().__str__()}@{self._channel}"
