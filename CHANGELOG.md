@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ### Changed
   - discord.py version bump from 2.0.1 to 2.7.1
 
+### Fixed
+  - Fix identifier round-tripping, equality/hashing, and `pickle`/`ShelfStoragePlugin` compliance (#75).
+
 ## [4.0.1] 2024-03-25
 
 ### Added
