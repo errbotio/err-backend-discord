@@ -74,28 +74,34 @@ Full identification requires to following fields:
             "avatar": "5dba11479834e662c5e6a71807a3b9c3"
         },
 
-The following examples show how errbot receives message events for identifier resolution
+The following examples show how errbot receives message events for identifier resolution (``DiscordRoomOccupant`` formats as ``username#discriminator@<#channel_id>``, with ``#0`` for modern user accounts and 4 digits for bot/legacy accounts):
 
 user mention text
 ::
 
-    frm = username#1234@playground
-    username = username#1234@playground
+    frm = username#0@<#123456789012345678>
+    username = username#0@<#123456789012345678>
     text = .whoami <@123456789012345678>
 
 channel mention text
 ::
 
-    frm = username#1234@playground
-    username = username#1234@playground
+    frm = username#0@<#123456789012345678>
+    username = username#0@<#123456789012345678>
     text = .whoami <#123456789012345678>
 
 raw text
 ::
 
-    frm = username#1234@channel_name
-    username = username#1234@channel_name
-    text = .whoami username#1234@channel_name
+    frm = username#1234@<#123456789012345678>
+    username = username#1234@<#123456789012345678>
+    text = .whoami username#1234@<#123456789012345678>
+
+.. note::
+
+    ``username#discriminator@channel_name`` is also accepted by ``build_identifier()`` when the
+    channel name is unique across guilds, or ``username#discriminator@#channel_name@guild_id`` for
+    multi-guild disambiguation.
 
 guild mentions don't exists but could be represented with a string like ``<$123456789012345678>`` which would produce the following text identification representation to be resolved.
 ::

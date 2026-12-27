@@ -13,28 +13,45 @@ in a non ambiguous way also.
 Person
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Human to human communication is performed by a special format: ``username`` followed a ``#`` and 4 digits.
-This format is not used by the discord API, which uses 18+ digit identification.
+Discord accounts use numeric 18+ digit IDs internally. Modern user accounts use ``#0`` as their
+discriminator, while bot and legacy accounts use a 4-digit discriminator (e.g. ``#1234``). All of
+the following formats are accepted by ``build_identifier()``:
+
 ::
 
         <@userid>                      -> Person
+        <@!userid>                     -> Person (nickname mention)
+        @user                          -> Person
         @user#discriminator            -> Person
+        user#discriminator             -> Person (e.g. alice#0 or bot#1234)
 
 Channel
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Channel communication is expressed as a hash ``#`` followed by the channel name.  The format is not
-used by the discord API, which uses an 18+ digit identificaiton.  An aspect of channel communication that is
-not directy exposed thought the discord API, is when the bot operates in multiple servers a.k.a. guilds.  It
-is possible that a channel name is not unique between multiple servers, e.g. ``#general`` can exist on server1
-and server2, but the bot must be able to target the correct channel.  The format that the discord backend has
-opted to use is the double ``#``.
+Channel communication is expressed as a hash ``#`` followed by the channel name, or as a channel
+mention ``<#channelid>``. When the bot operates in multiple servers (guilds), a channel name such as
+``#general`` may not be unique across servers. To target a channel on a specific guild, append
+``@guild_id``:
 
 ::
 
         <#channelid>                   -> Room
-        #channel                       -> Room (a uniquely identified channel on any guild)
-        #channel#guild_id              -> Room (a channel on a specific guild)
+        #channel                       -> Room (a uniquely named channel across guilds)
+        #channel@guild_id              -> Room (a channel on a specific guild)
+
+Room Occupant
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+A user inside a specific channel (``DiscordRoomOccupant``) is formatted as
+``user#discriminator@<#channelid>`` so it remains unambiguous across multiple guilds. All of the
+following formats are accepted by ``build_identifier()``:
+
+::
+
+        user#discriminator@<#channelid>       -> RoomOccupant
+        <@userid>@<#channelid>                -> RoomOccupant
+        user#discriminator@channel            -> RoomOccupant (uniquely named channel)
+        user#discriminator@#channel@guild_id  -> RoomOccupant (channel on a specific guild)
 
 Guild
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
